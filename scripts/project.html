@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Written by scripts/prerender.py from scripts/project.html. Edits here are lost. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>{{title}} | Amir Ansarpour</title>
+  <meta name="description" content="{{description}}" />
+  <meta name="author" content="Amir Ansarpour" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="canonical" href="{{url}}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Amir Ansarpour" />
+  <meta property="og:title" content="{{title}}" />
+  <meta property="og:description" content="{{description}}" />
+  <meta property="og:url" content="{{url}}" />
+  <meta property="og:image" content="{{share}}" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{{jsonld}}</script>
+  <link rel="icon" type="image/png" href="/img/fire.png" />
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script src="/js/color-mode.js"></script>
+  <script src="/js/navigate.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="topbar page-topbar">
+    <a class="identity" href="/"><strong>Amir Ansarpour</strong></a>
+    <div class="top-actions"><a class="page-back" href="/#work">All projects</a><button class="mode-switch needs-js" type="button" role="switch" aria-checked="false" aria-label="Dark mode"><span class="mode-label" aria-hidden="true">Theme</span><span class="mode-track" aria-hidden="true"><span class="mode-knob"></span></span></button></div>
+  </header>
+  <main class="project-page">
+    <header class="project-head">
+      <h1{{long}}>{{heading}}<span class="period">.</span></h1>
+      <div class="project-lead"><p>{{description}}</p><p class="project-links">{{links}}</p></div>
+    </header>
+    {{shots}}
+    <div class="project-body">
+      <aside><dl class="project-facts">{{facts}}</dl></aside>
+      <div class="project-text">{{story}}{{stars}}{{readme}}</div>
+    </div>
+    {{changes}}
+    <nav class="project-next" aria-label="Next project"><span>Next project</span><a href="{{next_url}}">{{next}}</a></nav>
+  </main>
+  <footer><span>© {{year}} <strong>Amir Ansarpour</strong></span><a href="/">Back to the index</a></footer>
+</body>
+</html>

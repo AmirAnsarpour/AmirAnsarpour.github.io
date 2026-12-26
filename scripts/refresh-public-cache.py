@@ -8,6 +8,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import zoneinfo
 
 OWNER = 'AmirAnsarpour'
 ROOT = 'https://nepmcsckxjlpkmnujoma.supabase.co'
@@ -75,6 +76,83 @@ def repository_contributors(path, fallback):
         return fallback
 
 
+def commit_stats(repos, previous):
+    """Count the owner's public commits, by weekday (Sunday first) and hour, and by year and repository. All in Tehran time."""
+    hours = [[0] * 24 for _ in range(7)]
+    years = {}
+    tehran = zoneinfo.ZoneInfo('Asia/Tehran')
+    try:
+        for repo in repos:
+            page = 1
+            while True:
+                try:
+                    batch = json.loads(github(f"repos/{repo['full_name']}/commits?author={OWNER}&per_page=100&page={page}"))
+                except urllib.error.HTTPError as exc:
+                    if exc.code == 409:  # empty repository
+                        break
+                    raise
+                for commit in batch:
+                    when = datetime.datetime.fromisoformat(commit['commit']['author']['date'].replace('Z', '+00:00')).astimezone(tehran)
+                    hours[when.isoweekday() % 7][when.hour] += 1
+                    year = years.setdefault(str(when.year), {})
+                    year[repo['name']] = year.get(repo['name'], 0) + 1
+                if len(batch) < 100:
+                    break
+                page += 1
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f'Commit counts unavailable ({type(exc).__name__})', file=sys.stderr)
+        return previous.get('commit_hours'), previous.get('commits_by_year')
+    return hours, years
+
+
+def star_dates(path, fallback):
+    """The day of each current star. Stars that were taken back are not in here."""
+    dates = []
+    try:
+        page = 1
+        while True:
+            batch = json.loads(github(f'{path}/stargazers?per_page=100&page={page}', accept='application/vnd.github.star+json'))
+            dates += [star['starred_at'][:10] for star in batch]
+            if len(batch) < 100:
+                return sorted(dates)
+            page += 1
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f'Star dates unavailable: {path} ({type(exc).__name__})', file=sys.stderr)
+        return fallback
+
+
+def contribution_history(previous):
+    """Contributions per day for every calendar year, as {year: [January 1, January 2, ...]} up to today."""
+    try:
+        days = json.loads(get(f'https://github-contributions-api.jogruber.de/v4/{OWNER}?y=all'))['contributions']
+        today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+        history = {}
+        for day in sorted(days, key=lambda day: day['date']):
+            if day['date'] <= today:
+                history.setdefault(day['date'][:4], []).append(day['count'])
+        if not history:
+            raise ValueError('No history')
+        return history
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f'Contribution history unavailable ({type(exc).__name__})', file=sys.stderr)
+        return previous.get('history')
+
+
+def total_before(history, contributions):
+    """The total of the same number of days, right before the calendar on the page starts."""
+    days = sorted(contributions['contributions'], key=lambda day: day['date'])
+    start = datetime.date.fromisoformat(days[0]['date'])
+    total = 0
+    for offset in range(1, len(days) + 1):
+        date = start - datetime.timedelta(days=offset)
+        year = (history or {}).get(str(date.year), [])
+        index = date.timetuple().tm_yday - 1
+        if index >= len(year):
+            return None
+        total += year[index]
+    return total
+
+
 def build():
     previous = previous_snapshot()
     previous_repos = {repo.get('full_name'): repo for repo in previous.get('repos', []) if isinstance(repo, dict)}
@@ -98,7 +176,7 @@ def build():
             readme = github(path + '/readme', accept='application/vnd.github.html+json', optional_404=True)
             if readme is not None and not readme.lstrip().startswith('<'):
                 raise ValueError('Unexpected README format')
-            keys = ('name','full_name','html_url','description','language','stargazers_count','forks_count','pushed_at','updated_at','default_branch','homepage')
+            keys = ('name','full_name','html_url','description','language','stargazers_count','forks_count','pushed_at','updated_at','default_branch','homepage','archived')
             item = {key: repo.get(key) for key in keys}
             item.update(languages=languages, readme_html=readme)
             old = previous_repos.get(repo.get('full_name'), {})
@@ -110,6 +188,7 @@ def build():
                 item['latest_release'] = None if release is None else {key: release.get(key) for key in ('name', 'tag_name', 'published_at', 'html_url')}
                 if release is not None:
                     item['latest_release']['assets'] = [{key: asset.get(key) for key in ('name', 'browser_download_url')} for asset in (release.get('assets') or []) if isinstance(asset, dict)][:12]
+            item['star_dates'] = star_dates(path, old.get('star_dates'))
             contributors = repository_contributors(path, old.get('contributors'))
             if isinstance(contributors, list):
                 item['contributors'] = [{key: contributor.get(key) for key in ('login', 'html_url', 'avatar_url', 'contributions')} for contributor in contributors if isinstance(contributor, dict)]
@@ -158,7 +237,9 @@ def build():
         if not contributions:
             raise RuntimeError('Contribution calendar unavailable and no prior calendar exists')
         print('Calendar unavailable; preserving previous public data.', file=sys.stderr)
-    return {'version':1, 'updated_at':datetime.datetime.now(datetime.timezone.utc).isoformat(), 'profile':{'followers':user['followers'], 'following':user['following']}, 'repos':repos, 'starred':starred, 'events':events, 'contributions':contributions}
+    hours, years = commit_stats(repos, previous)
+    history = contribution_history(previous)
+    return {'version':1, 'updated_at':datetime.datetime.now(datetime.timezone.utc).isoformat(), 'profile':{'followers':user['followers'], 'following':user['following']}, 'repos':repos, 'starred':starred, 'events':events, 'contributions':contributions, 'commit_hours':hours, 'commits_by_year':years, 'history':history, 'previous_total':total_before(history, contributions)}
 
 
 def main():

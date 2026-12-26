@@ -4,14 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
-  <meta name="color-scheme" content="light" />
+  <meta name="color-scheme" content="light dark" />
   <meta name="robots" content="noindex" />
   <title>Page not found | Amir Ansarpour</title>
   <link rel="icon" type="image/png" href="/img/fire.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script src="/js/color-mode.js"></script>
+  <script src="/js/game.js" defer></script>
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body class="error-page">
@@ -21,7 +20,10 @@
   </header>
   <main class="error-main">
     <p class="error-label">Page / Not found</p>
-    <h1>404<span class="period">.</span></h1>
+    <div class="error-stage">
+      <h1>404<span class="period">.</span></h1>
+      <div class="game needs-js" id="game"><canvas width="424" height="530" aria-label="A game. Break the eye apart with the ball."></canvas><p><span id="game-status" role="status">There is still a game.</span><button class="text-button" id="game-start" type="button">Play</button></p></div>
+    </div>
     <div class="error-details">
       <div><h2>Nothing here.</h2><p>This page may have moved or doesn't exist.</p></div>
       <a href="/">Back to home</a>

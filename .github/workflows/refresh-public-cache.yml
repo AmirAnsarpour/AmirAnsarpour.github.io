@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -22,3 +24,34 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SUPABASE_CACHE_SECRET: ${{ secrets.SUPABASE_CACHE_SECRET }}
+
+  # Publishes the site with current data written into the pages, without committing it.
+  # Only runs its deploy steps once Settings > Pages > Source is "GitHub Actions".
+  publish:
+    needs: refresh
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://amiransarpour.ir/
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check how GitHub Pages is published
+        id: pages
+        run: echo "source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the site
+        if: steps.pages.outputs.source == 'workflow'
+        run: |
+          mkdir _site
+          cp -R index.html 404.html CNAME robots.txt sitemap.xml css fonts img js projects 20[0-9][0-9] _site/
+          python3 scripts/prerender.py _site || echo "::warning::Data unavailable, publishing the committed pages"
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.source == 'workflow'
+      - uses: actions/deploy-pages@v4
+        if: steps.pages.outputs.source == 'workflow'
