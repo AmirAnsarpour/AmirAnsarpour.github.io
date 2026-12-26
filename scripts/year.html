@@ -23,6 +23,7 @@
   <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <script src="/js/color-mode.js"></script>
   <script src="/js/navigate.js"></script>
+  <script src="/js/year-card.js" defer></script>
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
@@ -31,7 +32,7 @@
     <div class="top-actions"><a class="page-back" href="/#activity">All activity</a><button class="mode-switch needs-js" type="button" role="switch" aria-checked="false" aria-label="Dark mode"><span class="mode-label" aria-hidden="true">Theme</span><span class="mode-track" aria-hidden="true"><span class="mode-knob"></span></span></button></div>
   </header>
   <main class="project-page">
-    <header class="project-head"><h1>{{year}}<span class="period">.</span></h1></header>
+    <header class="project-head"><h1>{{year}}<span class="period">.</span></h1><button class="text-button needs-js" id="save-year" type="button">Save as an image</button></header>
     <div class="year-lead">
       <p class="stat-lead"><span class="stat-number">{{total}}</span><span class="stat-caption">{{caption}}</span></p>
       <dl class="stat-minor">{{side}}</dl>

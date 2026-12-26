@@ -163,17 +163,19 @@ Your data is plain JSON files on your own machine. Nothing leaves your device.</
 <div><h4>Prerequisites</h4><a href="https://github.com/AmirAnsarpour/Finely/blob/main/#prerequisites" target="_blank" rel="noopener noreferrer"></a></div>
 <p>You need <strong>Git</strong> and <strong>Bun</strong> installed.</p>
 <p><strong>Install Bun on Linux / macOS:</strong></p>
-<div><pre>curl -fsSL https://bun.sh/install | bash
-# Then restart your terminal</pre></div>
+<div><pre><code>curl -fsSL https://bun.sh/install | bash
+# Then restart your terminal
+</code></pre></div>
 <p><strong>Install Bun on Windows (PowerShell):</strong></p>
-<div><pre>powershell -c "irm bun.sh/install.ps1 | iex"
-# Then restart your terminal</pre></div>
+<div><pre><code>powershell -c "irm bun.sh/install.ps1 | iex"
+# Then restart your terminal
+</code></pre></div>
 <blockquote>
 <p>Don't have Git? Download it from <a href="https://git-scm.com/downloads" target="_blank" rel="noopener noreferrer">git-scm.com</a>.</p>
 </blockquote>
 <hr>
 <div><h4>Run in Development Mode</h4><a href="https://github.com/AmirAnsarpour/Finely/blob/main/#run-in-development-mode" target="_blank" rel="noopener noreferrer"></a></div>
-<div><pre># 1. Clone the repository
+<div><pre><code># 1. Clone the repository
 git clone https://github.com/AmirAnsarpour/finely-app.git
 
 # 2. Enter the project folder
@@ -183,29 +185,33 @@ cd finely-app
 bun install
 
 # 4. Start the app
-bun run dev</pre></div>
+bun run dev
+</code></pre></div>
 <p>The app window opens automatically. Changes to source files hot-reload instantly.</p>
 <hr>
 <div><h4>Build a Release Package</h4><a href="https://github.com/AmirAnsarpour/Finely/blob/main/#build-a-release-package" target="_blank" rel="noopener noreferrer"></a></div>
 <div><h5>Windows — build on a Windows machine</h5><a href="https://github.com/AmirAnsarpour/Finely/blob/main/#windows--build-on-a-windows-machine" target="_blank" rel="noopener noreferrer"></a></div>
-<div><pre># Build the app, then package it
-bun run package:win</pre></div>
+<div><pre><code># Build the app, then package it
+bun run package:win
+</code></pre></div>
 <p>This produces two files in the <code>release/</code> folder:</p>
 <ul>
 <li><code>Finely-x.x.x-portable.exe</code> — portable single file, no install needed</li>
 <li><code>Finely-x.x.x-setup.exe</code> — traditional NSIS installer</li>
 </ul>
 <div><h5>macOS — build on a Mac</h5><a href="https://github.com/AmirAnsarpour/Finely/blob/main/#macos--build-on-a-mac" target="_blank" rel="noopener noreferrer"></a></div>
-<div><pre># Build the app, then package it
-bun run package:mac</pre></div>
+<div><pre><code># Build the app, then package it
+bun run package:mac
+</code></pre></div>
 <p>This produces two files per architecture in the <code>release/</code> folder:</p>
 <ul>
 <li><code>Finely-x.x.x-x64.dmg</code> / <code>Finely-x.x.x-arm64.dmg</code> — disk image installer</li>
 <li><code>Finely-x.x.x-x64-mac.zip</code> / <code>Finely-x.x.x-arm64-mac.zip</code> — zipped app bundle</li>
 </ul>
 <div><h5>Linux — build on a Linux machine</h5><a href="https://github.com/AmirAnsarpour/Finely/blob/main/#linux--build-on-a-linux-machine" target="_blank" rel="noopener noreferrer"></a></div>
-<div><pre># Build the app, then package it
-bun run package:linux</pre></div>
+<div><pre><code># Build the app, then package it
+bun run package:linux
+</code></pre></div>
 <p>This produces three files in the <code>release/</code> folder:</p>
 <ul>
 <li><code>Finely-x.x.x.AppImage</code> — universal, runs on any distro</li>

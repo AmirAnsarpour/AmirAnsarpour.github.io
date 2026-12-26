@@ -293,6 +293,13 @@ def story(details):
     return f'<dl class="story"><dt>Problem</dt><dd>{esc(details["problem"])}</dd><dt>Solution</dt><dd>{esc(details["solution"])}</dd></dl>'
 
 
+def notes(details):
+    """What only the author can tell. Each line is optional."""
+    names = {'why': 'Why', 'hard': 'The hard part', 'learned': 'What I learned'}
+    rows = ''.join(f'<dt>{name}</dt><dd>{esc(details[key])}</dd>' for key, name in names.items() if details.get(key))
+    return f'<dl class="story">{rows}</dl>' if rows else ''
+
+
 def project_row(repo, details):
     title = tag('span', repo['name'], 'project-name')
     if describe(repo, details):
@@ -414,7 +421,7 @@ def render_project(template, repo, following, meta, output):
         'jsonld': json.dumps(jsonld, ensure_ascii=False).replace('<', '\\u003c'),
         'long': ' class="is-long"' if len(title) > 14 else '', 'heading': re.sub(r'([._-])', r'\1<wbr>', esc(title)),
         'links': ''.join(links), 'shots': shots, 'facts': ''.join(f'<div><dt>{name}</dt><dd>{value}</dd></div>' for name, value in facts),
-        'story': story(details), 'stars': star_chart(repo), 'readme': readme, 'changes': changes, 'year': str(datetime.date.today().year),
+        'story': story(details) + notes(details), 'stars': star_chart(repo), 'readme': readme, 'changes': changes, 'year': str(datetime.date.today().year),
         'next': esc(meta['projects'].get(following['name'], {}).get('title', following['name'])), 'next_url': f'/projects/{slug(following)}/',
     }
     return re.sub(r'{{(\w+)}}', lambda match: values[match[1]], template)

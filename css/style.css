@@ -233,7 +233,8 @@ footer a{text-decoration:underline;text-underline-offset:3px}footer a:hover{colo
 .project-facts{border-top:1px solid var(--line);font-size:13px;line-height:1.6}
 .project-facts div{display:grid;grid-template-columns:1fr 1.3fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--hairline)}
 .project-facts dt{color:var(--muted)}.project-facts dd{font-variant-numeric:tabular-nums}.project-facts a{text-decoration:underline;text-underline-offset:3px}.project-facts .project-status{margin:0;font-size:inherit;color:inherit}
-.project-text>.story{font-size:clamp(18px,1.7vw,23px);line-height:1.45;letter-spacing:-.015em;margin-bottom:60px}
+#save-year{justify-self:start}
+.project-text>.story{font-size:clamp(18px,1.7vw,23px);line-height:1.45;letter-spacing:-.015em;margin-bottom:60px}.project-text>.story+.story{margin-top:-60px}
 .star-chart{margin:0 0 60px;border-top:1px solid var(--line);padding-top:14px}.star-chart figcaption{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--muted)}
 .star-chart svg{display:block;width:100%;height:clamp(120px,15vw,190px);margin:14px 0 8px;overflow:visible}.star-chart path{fill:none;stroke:var(--fg);stroke-width:2;vector-effect:non-scaling-stroke}.star-chart path+path{fill:var(--cal-0);stroke:none}
 .star-chart div{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}

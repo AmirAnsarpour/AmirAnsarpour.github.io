@@ -17,12 +17,12 @@ OUTPUT = pathlib.Path(__file__).resolve().parent.parent / 'data/github.json'
 GITHUB_TOKEN = os.environ.get('GITHUB_TOKEN', '')
 
 
-def get(url, *, github=False, accept='application/json', optional_404=False):
+def get(url, *, github=False, accept='application/json', optional_404=False, body=None):
     headers = {'User-Agent': 'amir-portfolio-cache/1.0', 'Accept': accept}
     if github and GITHUB_TOKEN:
         headers['Authorization'] = 'Bearer ' + GITHUB_TOKEN
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as res:
+        with urllib.request.urlopen(urllib.request.Request(url, data=body, headers=headers), timeout=30) as res:
             return res.read().decode('utf-8')
     except urllib.error.HTTPError as exc:
         if optional_404 and exc.code == 404:
@@ -32,6 +32,13 @@ def get(url, *, github=False, accept='application/json', optional_404=False):
 
 def github(path, *, accept='application/vnd.github+json', optional_404=False):
     return get('https://api.github.com/' + path, github=True, accept=accept, optional_404=optional_404)
+
+
+def graphql(query):
+    result = json.loads(get('https://api.github.com/graphql', github=True, body=json.dumps({'query': query}).encode()))
+    if result.get('errors'):
+        raise ValueError(result['errors'][0].get('message'))
+    return result['data']
 
 
 def previous_snapshot():
@@ -109,7 +116,7 @@ def commit_stats(repos, previous):
     return hours, years
 
 
-def star_dates(path, fallback):
+def star_dates(path, count, previous):
     """The day of each current star. Stars that were taken back are not in here."""
     dates = []
     try:
@@ -120,26 +127,40 @@ def star_dates(path, fallback):
             if len(batch) < 100:
                 return sorted(dates)
             page += 1
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        print(f'Star dates unavailable: {path} ({type(exc).__name__})', file=sys.stderr)
-        return fallback
-
-
-def contribution_history(previous):
-    """Contributions per day for every calendar year, as {year: [January 1, January 2, ...]} up to today."""
-    try:
-        days = json.loads(get(f'https://github-contributions-api.jogruber.de/v4/{OWNER}?y=all'))['contributions']
+    except (OSError, ValueError, KeyError, TypeError):
+        # GitHub doesn't show the list to the workflow's token, only the count. This runs every six
+        # hours, so a new star is from today. Which one was taken back is unknown: drop the newest.
+        if previous is None:
+            return None
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-        history = {}
-        for day in sorted(days, key=lambda day: day['date']):
-            if day['date'] <= today:
-                history.setdefault(day['date'][:4], []).append(day['count'])
-        if not history:
-            raise ValueError('No history')
-        return history
+        return (previous + [today] * (count - len(previous)))[:count]
+
+
+def contribution_calendar(previous):
+    """The calendar of the last year, and the contributions per day for every calendar year, as {year: [January 1, January 2, ...]} up to today."""
+    levels = ('NONE', 'FIRST_QUARTILE', 'SECOND_QUARTILE', 'THIRD_QUARTILE', 'FOURTH_QUARTILE')
+    now = datetime.datetime.now(datetime.timezone.utc)
+    today = now.date().isoformat()
+    fields = '{ contributionCalendar { totalContributions weeks { contributionDays { date contributionCount contributionLevel } } } }'
+
+    def days(calendar):
+        return [day for week in calendar['contributionCalendar']['weeks'] for day in week['contributionDays'] if day['date'] <= today]
+
+    try:
+        first = int(graphql(f'{{ user(login: "{OWNER}") {{ createdAt }} }}')['user']['createdAt'][:4])
+        years = ' '.join(f'y{year}: contributionsCollection(from: "{year}-01-01T00:00:00Z", to: "{year}-12-31T23:59:59Z") {fields}' for year in range(first, now.year + 1))
+        user = graphql(f'{{ user(login: "{OWNER}") {{ last: contributionsCollection {fields} {years} }} }}')['user']
+        last = user.pop('last')
+        contributions = {'total': {'lastYear': last['contributionCalendar']['totalContributions']},
+                         'contributions': [{'date': day['date'], 'count': day['contributionCount'], 'level': levels.index(day['contributionLevel'])} for day in days(last)]}
+        if not contributions['contributions']:
+            raise ValueError('Empty calendar')
+        return contributions, {name[1:]: [day['contributionCount'] for day in days(calendar)] for name, calendar in user.items()}
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        print(f'Contribution history unavailable ({type(exc).__name__})', file=sys.stderr)
-        return previous.get('history')
+        if not previous.get('contributions'):
+            raise RuntimeError('Contribution calendar unavailable and no prior calendar exists') from exc
+        print(f'::warning::Contribution calendar unavailable, using the previous one ({type(exc).__name__}: {exc})')
+        return previous['contributions'], previous.get('history')
 
 
 def total_before(history, contributions):
@@ -191,7 +212,7 @@ def build(previous):
                 item['latest_release'] = None if release is None else {key: release.get(key) for key in ('name', 'tag_name', 'published_at', 'html_url')}
                 if release is not None:
                     item['latest_release']['assets'] = [{key: asset.get(key) for key in ('name', 'browser_download_url')} for asset in (release.get('assets') or []) if isinstance(asset, dict)][:12]
-            item['star_dates'] = star_dates(path, old.get('star_dates'))
+            item['star_dates'] = star_dates(path, repo['stargazers_count'], old.get('star_dates'))
             contributors = repository_contributors(path, old.get('contributors'))
             if isinstance(contributors, list):
                 item['contributors'] = [{key: contributor.get(key) for key in ('login', 'html_url', 'avatar_url', 'contributions')} for contributor in contributors if isinstance(contributor, dict)]
@@ -231,17 +252,8 @@ def build(previous):
                 events.append({'type': event.get('type'), 'created_at': event.get('created_at'), 'repo': {'name': event.get('repo', {}).get('name')}})
         if len(batch) < 100:
             break
-    try:
-        contributions = json.loads(get(f'https://github-contributions-api.jogruber.de/v4/{OWNER}?y=last'))
-        if not contributions.get('contributions'):
-            raise ValueError('Invalid calendar data')
-    except (OSError, ValueError):
-        contributions = previous.get('contributions')
-        if not contributions:
-            raise RuntimeError('Contribution calendar unavailable and no prior calendar exists')
-        print('Calendar unavailable; preserving previous public data.', file=sys.stderr)
+    contributions, history = contribution_calendar(previous)
     hours, years = commit_stats(repos, previous)
-    history = contribution_history(previous)
     return {'version':1, 'updated_at':datetime.datetime.now(datetime.timezone.utc).isoformat(), 'profile':{'followers':user['followers'], 'following':user['following']}, 'repos':repos, 'starred':starred, 'events':events, 'contributions':contributions, 'commit_hours':hours, 'commits_by_year':years, 'history':history, 'previous_total':total_before(history, contributions)}
 
 

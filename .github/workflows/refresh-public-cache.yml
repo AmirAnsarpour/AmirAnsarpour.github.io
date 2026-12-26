@@ -8,6 +8,7 @@ on:
     branches: [main]
 
 permissions:
+  actions: write
   contents: read
   pages: write
   id-token: write
@@ -25,7 +26,7 @@ jobs:
       name: github-pages
       url: https://amiransarpour.ir/
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Collect public GitHub data
         run: python3 scripts/refresh-public-cache.py
         env:
@@ -35,5 +36,11 @@ jobs:
           python3 scripts/prerender.py
           mkdir _site
           cp -R index.html 404.html CNAME robots.txt sitemap.xml css data fonts img js projects 20[0-9][0-9] _site/
-      - uses: actions/upload-pages-artifact@v3
-      - uses: actions/deploy-pages@v4
+      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/deploy-pages@v5
+      # GitHub turns off the schedule of a public repository after 60 days without a commit. Enabling it again starts that over.
+      - name: Keep the schedule on
+        if: always()
+        run: gh workflow enable refresh-public-cache.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
