@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Collect the public GitHub data that the site shows, and write it to data/github.json."""
+import concurrent.futures
 import datetime
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import urllib.error
@@ -15,6 +17,8 @@ OWNER = 'AmirAnsarpour'
 SITE = 'https://amiransarpour.ir'
 OUTPUT = pathlib.Path(__file__).resolve().parent.parent / 'data/github.json'
 GITHUB_TOKEN = os.environ.get('GITHUB_TOKEN', '')
+# Can read the owner's private repositories. Only used by top_languages().
+STATS_TOKEN = os.environ.get('STATS_TOKEN', '')
 
 
 def get(url, *, github=False, accept='application/json', optional_404=False, body=None):
@@ -42,15 +46,14 @@ def graphql(query):
 
 
 def previous_snapshot():
-    """The data that is online now, or else the copy in the repository."""
-    try:
-        return json.loads(get(f'{SITE}/data/github.json'))
-    except (OSError, ValueError):
-        pass
-    try:
-        return json.loads(OUTPUT.read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return {}
+    """The data that is online now. What it doesn't have comes from the copy in the repository."""
+    previous = {}
+    for read in (lambda: OUTPUT.read_text(encoding='utf-8'), lambda: get(f'{SITE}/data/github.json')):
+        try:
+            previous.update(json.loads(read()))
+        except (OSError, ValueError):
+            pass
+    return previous
 
 
 def optional_json(path, fallback, *, empty_statuses=()):
@@ -114,6 +117,63 @@ def commit_stats(repos, previous):
         print(f'Commit counts unavailable ({type(exc).__name__})', file=sys.stderr)
         return previous.get('commit_hours'), previous.get('commits_by_year')
     return hours, years
+
+
+def top_languages(previous):
+    """The language of most of the owner's commits, private ones included, as {year: {language, commits, total}}.
+
+    The log and the result are public, so nothing else about a private repository may end up in them.
+    """
+    known = previous.get('top_languages') or {}
+    if not STATS_TOKEN:
+        print('::warning::No STATS_TOKEN, using the previous top language')
+        return known
+
+    def ask(path):
+        request = urllib.request.Request('https://api.github.com/' + path, headers={'User-Agent': 'amir-portfolio-cache/1.0', 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + STATS_TOKEN})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.load(response), response.headers.get('Link') or ''
+
+    def commits(repo, year):
+        try:
+            batch, link = ask(f"repos/{repo['full_name']}/commits?author={OWNER}&since={year}-01-01T00:00:00Z&until={year}-12-31T23:59:59Z&per_page=1")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 409:  # empty repository
+                return 0
+            raise
+        # With one commit per page, the number of the last page is the count.
+        last = re.search(r'[?&]page=(\d+)>; rel="last"', link)
+        return int(last[1]) if last else len(batch)
+
+    try:
+        repos, page = [], 1
+        while True:
+            batch = ask(f'user/repos?per_page=100&page={page}')[0]
+            repos += batch
+            if len(batch) < 100:
+                break
+            page += 1
+        if not any(repo['private'] for repo in repos):
+            raise ValueError('the token sees no private repositories')
+        result = dict(known)
+        this_year = datetime.datetime.now(datetime.timezone.utc).year
+        # Last year too, for what was pushed after its last run.
+        for year in range(max(2026, this_year - 1), this_year + 1):
+            used = [repo for repo in repos if (repo['pushed_at'] or '') >= str(year)]
+            with concurrent.futures.ThreadPoolExecutor(4) as pool:
+                counts = list(pool.map(lambda repo: commits(repo, year), used))
+            languages = {}
+            for repo, count in zip(used, counts):
+                if repo['language'] and count:
+                    languages[repo['language']] = languages.get(repo['language'], 0) + count
+            if languages:
+                language = max(languages, key=languages.get)
+                result[str(year)] = {'language': language, 'commits': languages[language], 'total': sum(counts)}
+        return result
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        reason = exc.code if isinstance(exc, urllib.error.HTTPError) else type(exc).__name__
+        print(f'::warning::Top language unavailable, using the previous one ({reason}). STATS_TOKEN may have expired.')
+        return known
 
 
 def star_dates(path, count, previous):
@@ -254,16 +314,18 @@ def build(previous):
             break
     contributions, history = contribution_calendar(previous)
     hours, years = commit_stats(repos, previous)
-    return {'version':1, 'updated_at':datetime.datetime.now(datetime.timezone.utc).isoformat(), 'profile':{'followers':user['followers'], 'following':user['following']}, 'repos':repos, 'starred':starred, 'events':events, 'contributions':contributions, 'commit_hours':hours, 'commits_by_year':years, 'history':history, 'previous_total':total_before(history, contributions)}
+    return {'version':1, 'updated_at':datetime.datetime.now(datetime.timezone.utc).isoformat(), 'profile':{'followers':user['followers'], 'following':user['following']}, 'repos':repos, 'starred':starred, 'events':events, 'contributions':contributions, 'commit_hours':hours, 'commits_by_year':years, 'top_languages':top_languages(previous), 'history':history, 'previous_total':total_before(history, contributions)}
 
 
 def main():
-    global GITHUB_TOKEN
+    global GITHUB_TOKEN, STATS_TOKEN
     if not GITHUB_TOKEN:
         try:
             GITHUB_TOKEN = subprocess.check_output(['gh','auth','token'], text=True, stderr=subprocess.DEVNULL).strip()
         except (FileNotFoundError, subprocess.CalledProcessError):
             pass
+    if not os.environ.get('GITHUB_ACTIONS'):
+        STATS_TOKEN = STATS_TOKEN or GITHUB_TOKEN
     previous = previous_snapshot()
     try:
         data = build(previous)

@@ -222,26 +222,22 @@ def year_story(year, data, meta):
              ('Longest streak', plural(longest, 'day'), f'{day_name(dates[last - longest + 1])} to {day_name(dates[last])}'),
              ('Busiest month', f'{datetime.date(2000, best_month + 1, 1):%B}', f'{months[best_month] / total * 100:.0f}% of the year'),
              ('Favourite weekday', f'{datetime.date(2001, 1, weekday + 1):%A}', plural(weekdays[weekday], 'contribution'))]
-    # Each public commit counts for the main language of its repository.
-    commits = (data.get('commits_by_year') or {}).get(year, {})
+    # Private repositories count here too. A commit counts for the main language of its repository.
+    top = (data.get('top_languages') or {}).get(year)
+    if top:
+        facts.append(('Top language', esc(top['language']), f'{top["commits"] / top["total"] * 100:.0f}% of {plural(top["total"], "commit")}, private ones included'))
     repos = {repo['name']: repo for repo in visible_projects(data, meta)}
-    commits = {name: count for name, count in commits.items() if name in repos}
-    languages = {}
-    for name, count in commits.items():
-        if repos[name].get('language'):
-            languages[repos[name]['language']] = languages.get(repos[name]['language'], 0) + count
-    if languages:
-        language = max(languages, key=languages.get)
-        facts.append(('Top language', esc(language), f'{plural(languages[language], "public commit")} in projects mainly written in it'))
+    commits = {name: count for name, count in (data.get('commits_by_year') or {}).get(year, {}).items() if name in repos}
+    if commits:
         name = max(commits, key=commits.get)
-        facts.append(('Most worked on', f'<a href="/projects/{slug(repos[name])}/">{esc(meta["projects"].get(name, {}).get("title", name))}</a>', plural(commits[name], 'public commit')))
+        facts.append(('Top public project', f'<a href="/projects/{slug(repos[name])}/">{esc(meta["projects"].get(name, {}).get("title", name))}</a>', plural(commits[name], 'commit')))
     return dates, months, facts
 
 
 def year_teaser(year, data, meta):
     facts = {name: (value, note) for name, value, note in year_story(year, data, meta)[2]}
     shown = [(name, facts[name]) for name in ('Busiest day', 'Longest streak', 'Top language') if name in facts]
-    cells = ''.join(f'<span>{name}<b>{value}</b>{note if name != "Top language" else "by public commits"}</span>' for name, (value, note) in shown)
+    cells = ''.join(f'<span>{name}<b>{value}</b>{note}</span>' for name, (value, note) in shown)
     return f'<a class="year-teaser" href="/{year}/"><span><strong>{year}<span class="period">.</span></strong><span>See the whole year</span></span>{cells}</a>'
 
 

@@ -31,6 +31,7 @@ jobs:
         run: python3 scripts/refresh-public-cache.py
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
       - name: Build the site
         run: |
           python3 scripts/prerender.py

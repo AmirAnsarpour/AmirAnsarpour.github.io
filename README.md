@@ -33,7 +33,7 @@ To tell the story behind a project, add any of `why`, `hard` and `learned` to it
 
 The browser reads one file, `data/github.json`, and never calls the GitHub API. It holds public data only.
 
-The `Refresh and publish` workflow collects that data every six hours and after each push, writes it into the pages and publishes the result to GitHub Pages. The data is not committed, so the copy in the repository is only for working locally and as a last resort. The workflow needs no secrets besides the built-in `GITHUB_TOKEN`. If GitHub doesn't answer, the data that is already online is used again.
+The `Refresh and publish` workflow collects that data every six hours and after each push, writes it into the pages and publishes the result to GitHub Pages. The data is not committed, so the copy in the repository is only for working locally and as a last resort. It uses the built-in `GITHUB_TOKEN`, and one secret, `STATS_TOKEN`: a fine-grained personal access token with read-only access to the contents of all repositories. That one counts commits per language, private repositories included. Only the top language and two totals are published. Without it, the last known language stays. If GitHub doesn't answer, the data that is already online is used again.
 
 GitHub turns off the schedule of a public repository after 60 days without activity, so each run enables the workflow again. It also hides who starred a repository from the workflow, so a new star gets the day on which the count went up.
 
