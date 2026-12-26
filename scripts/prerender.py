@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Write the project data into the site: index.html, a page per project, a page per year and the sitemap.
 
-This lets the site work without JavaScript or Supabase, and gives search engines something to read.
+This lets the site work without JavaScript, and gives search engines something to read.
 
 Usage: python3 scripts/prerender.py [output directory] [--data snapshot.json]
-Without arguments, the published snapshot is used and the files are updated in place.
+Without arguments, data/github.json is used and the files are updated in place.
 """
 import argparse
 import datetime
@@ -15,9 +15,7 @@ import pathlib
 import re
 import shutil
 import urllib.parse
-import urllib.request
 
-SOURCE = 'https://nepmcsckxjlpkmnujoma.supabase.co/storage/v1/object/public/portfolio-public-cache/sites/amir-ansarpour/github.json'
 SITE = 'https://amiransarpour.ir'
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GENERATED = '<!-- Written by scripts/prerender.py'
@@ -433,14 +431,9 @@ def render_sitemap(repos, years):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('output', nargs='?', type=pathlib.Path, default=ROOT)
-    parser.add_argument('--data', type=pathlib.Path, help='a local copy of the snapshot')
+    parser.add_argument('--data', type=pathlib.Path, default=ROOT / 'data/github.json', help='the data to use')
     options = parser.parse_args()
-    if options.data:
-        data = json.loads(options.data.read_text(encoding='utf-8'))
-    else:
-        request = urllib.request.Request(SOURCE, headers={'User-Agent': 'amir-portfolio-cache/1.0'})
-        with urllib.request.urlopen(request, timeout=30) as response:
-            data = json.load(response)
+    data = json.loads(options.data.read_text(encoding='utf-8'))
     output = options.output.resolve()
     page = (ROOT / 'index.html').read_text(encoding='utf-8')
     template = (ROOT / 'scripts/project.html').read_text(encoding='utf-8')

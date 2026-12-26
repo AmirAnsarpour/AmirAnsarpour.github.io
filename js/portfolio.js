@@ -1,20 +1,12 @@
 (() => {
-  const username = 'AmirAnsarpour';
-  const cacheUrl = 'https://nepmcsckxjlpkmnujoma.supabase.co/storage/v1/object/public/portfolio-public-cache/sites/amir-ansarpour/github.json';
-  const cacheKey = 'portfolio_central_cache_v1';
   async function loadSharedCache() {
     try {
-      const response = await fetch(cacheUrl);
-      if (!response.ok) throw new Error('Shared cache unavailable');
+      const response = await fetch('/data/github.json');
+      if (!response.ok) throw new Error('Data unavailable');
       const data = await response.json();
-      if (data.version !== 1 || !Array.isArray(data.repos) || !data.profile || !Array.isArray(data.events)) throw new Error('Invalid shared cache');
-      try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch (_) { /* optional browser fallback */ }
+      if (data.version !== 1 || !Array.isArray(data.repos) || !data.profile || !Array.isArray(data.events)) throw new Error('Invalid data');
       return data;
     } catch (_) {
-      try {
-        const data = JSON.parse(localStorage.getItem(cacheKey));
-        if (data?.version === 1 && Array.isArray(data.repos) && data.profile && Array.isArray(data.events)) return data;
-      } catch (_) { /* no previous cache */ }
       return null;
     }
   }
@@ -65,6 +57,7 @@
     const node = document.createElement(tag);
     node.className = className;
     node.textContent = text;
+    if (/[\u0600-\u06ff]/.test(text)) { node.lang = 'fa'; node.dir = 'auto'; }
     return node;
   }
   // The same rules are in scripts/prerender.py.

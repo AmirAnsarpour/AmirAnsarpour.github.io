@@ -21,21 +21,24 @@ python3 -m http.server
 - `js/terminal.js`: press `~`.
 - `js/game.js`: the game on the 404 page.
 - `js/color-mode.js`: light and dark. The first visit follows the system setting.
-- `scripts/refresh-public-cache.py`: collects public GitHub data and uploads it to Supabase Storage.
-- `scripts/prerender.py`: writes that data into `index.html`, `projects/`, the year pages and `sitemap.xml`, so the site works without JavaScript or Supabase. Run it after changing `project-meta` or a template. `--data file.json` uses a local snapshot.
+- `scripts/refresh-public-cache.py`: collects public GitHub data into `data/github.json`.
+- `scripts/prerender.py`: writes that data into `index.html`, `projects/`, the year pages and `sitemap.xml`, so the site works without JavaScript. Run it after changing `project-meta` or a template.
 
 A project is archived if its repository is, active if it had a push in the last 90 days, and stable otherwise. Set `status` in `project-meta` to choose yourself. Share images are `img/share/<page name>.jpg`; without one, a page uses `img/og.png`.
 
-## Data
+## Data and publishing
 
-The browser reads one public JSON object, `sites/amir-ansarpour/github.json` in the `portfolio-public-cache` bucket, instead of calling the GitHub API. The bucket is for public data only.
+The browser reads one file, `data/github.json`, and never calls the GitHub API. It holds public data only.
 
-The `Refresh public portfolio cache` workflow updates it every six hours and after each push, using the read-only `GITHUB_TOKEN` and the `SUPABASE_CACHE_SECRET` Actions secret. That secret covers the whole Supabase project, so keep it out of the repository, browser code and shell commands. If an optional source fails, the previous data is kept.
+The `Refresh and publish` workflow collects that data every six hours and after each push, writes it into the pages and publishes the result to GitHub Pages. The data is not committed, so the copy in the repository is only for working locally and as a last resort. The workflow needs no secrets besides the built-in `GITHUB_TOKEN`. If GitHub doesn't answer, the data that is already online is used again.
 
-To refresh by hand, run `python3 scripts/refresh-public-cache.py` on a machine where `gh` is signed in, and give it the secret through standard input or the environment.
+**Settings > Pages > Source** has to be **GitHub Actions**.
 
-## Publishing
+To refresh the local copy, run both scripts on a machine where `gh` is signed in:
 
-The same workflow prerenders the page and publishes it, without committing the data. This needs **Settings > Pages > Source** set to **GitHub Actions**. Until then those steps are skipped and GitHub Pages serves the `main` branch, including the last committed prerender.
+```sh
+python3 scripts/refresh-public-cache.py
+python3 scripts/prerender.py
+```
 
-The Inter font in `fonts/` is under the SIL Open Font License.
+The Inter and Vazirmatn fonts in `fonts/` are under the SIL Open Font License. Vazirmatn is only used for Persian text.

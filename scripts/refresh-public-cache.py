@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Refresh the public portfolio cache without committing GitHub data to the repo."""
+"""Collect the public GitHub data that the site shows, and write it to data/github.json."""
 import datetime
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import urllib.error
@@ -11,11 +12,9 @@ import urllib.request
 import zoneinfo
 
 OWNER = 'AmirAnsarpour'
-ROOT = 'https://nepmcsckxjlpkmnujoma.supabase.co'
-BUCKET = 'portfolio-public-cache'
-OBJECT = 'sites/amir-ansarpour/github.json'
+SITE = 'https://amiransarpour.ir'
+OUTPUT = pathlib.Path(__file__).resolve().parent.parent / 'data/github.json'
 GITHUB_TOKEN = os.environ.get('GITHUB_TOKEN', '')
-SUPABASE_SECRET = os.environ.get('SUPABASE_CACHE_SECRET', '')
 
 
 def get(url, *, github=False, accept='application/json', optional_404=False):
@@ -36,8 +35,13 @@ def github(path, *, accept='application/vnd.github+json', optional_404=False):
 
 
 def previous_snapshot():
+    """The data that is online now, or else the copy in the repository."""
     try:
-        return json.loads(get(f'{ROOT}/storage/v1/object/public/{BUCKET}/{OBJECT}'))
+        return json.loads(get(f'{SITE}/data/github.json'))
+    except (OSError, ValueError):
+        pass
+    try:
+        return json.loads(OUTPUT.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return {}
 
@@ -153,8 +157,7 @@ def total_before(history, contributions):
     return total
 
 
-def build():
-    previous = previous_snapshot()
+def build(previous):
     previous_repos = {repo.get('full_name'): repo for repo in previous.get('repos', []) if isinstance(repo, dict)}
     user = json.loads(github(f'users/{OWNER}'))
     if not all(isinstance(user.get(k), int) for k in ('followers', 'following')):
@@ -243,32 +246,25 @@ def build():
 
 
 def main():
-    global SUPABASE_SECRET, GITHUB_TOKEN
-    if not SUPABASE_SECRET:
-        if sys.stdin.isatty():
-            SUPABASE_SECRET = input('Supabase secret key: ').strip()
-        else:
-            SUPABASE_SECRET = sys.stdin.readline().strip()
+    global GITHUB_TOKEN
     if not GITHUB_TOKEN:
         try:
             GITHUB_TOKEN = subprocess.check_output(['gh','auth','token'], text=True, stderr=subprocess.DEVNULL).strip()
         except (FileNotFoundError, subprocess.CalledProcessError):
             pass
-    if not SUPABASE_SECRET:
-        raise RuntimeError('SUPABASE_CACHE_SECRET is required')
-    data = build()
-    body = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
-    url = f'{ROOT}/storage/v1/object/{BUCKET}/{OBJECT}'
-    request = urllib.request.Request(url, data=body, method='POST', headers={'apikey':SUPABASE_SECRET, 'Content-Type':'application/json', 'Cache-Control':'max-age=300', 'x-upsert':'true'})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        if response.status not in (200, 201):
-            raise RuntimeError('Upload rejected')
-    print(f'Public cache refreshed: {len(data["repos"])} repositories, {len(data["events"])} public events.')
+    previous = previous_snapshot()
+    try:
+        data = build(previous)
+        print(f'Collected {len(data["repos"])} repositories and {len(data["events"])} public events.')
+    except Exception as error:
+        if not previous:
+            raise
+        # The site can still be published. It says when its data was updated.
+        data = previous
+        print(f'::warning::GitHub data unavailable, using the data from {previous["updated_at"]} ({type(error).__name__}: {error})')
+    OUTPUT.parent.mkdir(exist_ok=True)
+    OUTPUT.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
 
 if __name__ == '__main__':
-    try:
-        main()
-    except Exception as error:
-        print(f'Cache refresh failed: {type(error).__name__}: {error}', file=sys.stderr)
-        sys.exit(1)
+    main()
